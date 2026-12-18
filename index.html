@@ -12,15 +12,8 @@
     }
 
     :root {
-      --bg: #FDF2D2;
-      --fg: #262522;
-    }
-
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #262522;
-        --fg: #FDF2D2;
-      }
+      --bg: #262522;
+      --fg: #FED24F;
     }
 
     html, body {
@@ -42,15 +35,35 @@
       height: 100dvh;
       width: 100vw;
       display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: clamp(1rem, 3.5vh, 2.5rem);
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .mascot {
+      height: clamp(130px, min(31vh, 38vw), 280px);
+      width: auto;
+      display: block;
+      flex-shrink: 0;
+      overflow: visible;
+    }
+
+    .mascot-head {
+      fill: currentColor;
+      transition: fill 180ms ease;
+    }
+
+    .words {
+      display: flex;
       flex-wrap: wrap;
-      align-content: center;
       justify-content: center;
       align-items: center;
       gap: 0.15em 0.32em;
-      padding: 1.5rem;
-      text-align: center;
       --char-factor: 7.5;
-      font-size: min(clamp(3.25rem, 12vw, 10.5rem), calc(88vw / var(--char-factor)));
+      font-size: min(clamp(2.75rem, 11vw, 9.5rem), calc(88vw / var(--char-factor)), 18vh);
     }
 
     .word {
@@ -98,7 +111,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-      html, body, .word, .word.pop {
+      html, body, .mascot-head, .word, .word.pop {
         transition: none;
         animation: none;
       }
@@ -107,8 +120,24 @@
 </head>
 <body>
   <main id="stage" title="Click background to change colours">
-    <button type="button" id="big-word" class="word" aria-label="First word (synonym for big): BIG. Click to randomize.">BIG</button>
-    <button type="button" id="walk-word" class="word" aria-label="Second word (synonym for walk): WALK. Click to randomize.">WALK</button>
+    <svg class="mascot" viewBox="-142 -104 326 208" aria-hidden="true">
+      <!-- Unified head circle (R=100) + rounded horizontal nose (r=28, tip at x=180) -->
+      <path
+        class="mascot-head"
+        d="M 96 -28 L 152 -28 A 28 28 0 0 1 152 28 L 96 28 A 100 100 0 1 1 96 -28 Z"
+      />
+      <!-- Subtle recessed groove ring around the eyeball (keeps eye crisp even on light fills) -->
+      <circle cx="0" cy="0" r="57.5" fill="rgba(20, 20, 19, 0.22)" />
+      <!-- White eyeball -->
+      <circle id="eyeball" cx="0" cy="0" r="56" fill="#FFFFFF" />
+      <!-- Cursor-tracking black pupil -->
+      <circle id="pupil" cx="0" cy="0" r="32" fill="#141413" />
+    </svg>
+
+    <div id="words" class="words">
+      <button type="button" id="big-word" class="word" aria-label="First word (synonym for big): BIG. Click to randomize.">BIG</button>
+      <button type="button" id="walk-word" class="word" aria-label="Second word (synonym for walk): WALK. Click to randomize.">WALK</button>
+    </div>
   </main>
 
   <script>
@@ -347,7 +376,6 @@
         if (queue.length === 0) {
           queue = shuffle(pairs);
         }
-        // Pick the next pair where both background and text visibly change
         for (let i = queue.length - 1; i >= 0; i--) {
           const [bg, fg] = queue[i];
           if (bg !== currentBg && fg !== currentFg) {
@@ -355,7 +383,6 @@
             return [bg, fg];
           }
         }
-        // Fallback if remaining items share a channel: refill fresh deck
         queue = shuffle(pairs);
         for (let i = queue.length - 1; i >= 0; i--) {
           const [bg, fg] = queue[i];
@@ -369,22 +396,23 @@
     }
 
     const root = document.documentElement;
-    const stage = document.getElementById("stage");
+    const wordsContainer = document.getElementById("words");
     const bigBtn = document.getElementById("big-word");
     const walkBtn = document.getElementById("walk-word");
+    const eyeball = document.getElementById("eyeball");
+    const pupil = document.getElementById("pupil");
 
     const nextBig = createDeck(BIG_SYNONYMS);
     const nextWalk = createDeck(WALK_SYNONYMS);
     const nextColors = createColorDeck(COLOR_PAIRS);
 
-    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-    let currentBg = prefersDark ? PALETTE.charcoal : PALETTE.cream;
-    let currentFg = prefersDark ? PALETTE.cream : PALETTE.charcoal;
+    let currentBg = PALETTE.charcoal;
+    let currentFg = PALETTE.warmYellow;
 
     function updateSizing() {
       const maxLen = Math.max(bigBtn.textContent.length, walkBtn.textContent.length);
       const factor = Math.max(7.5, maxLen * 0.82);
-      stage.style.setProperty("--char-factor", factor.toFixed(2));
+      wordsContainer.style.setProperty("--char-factor", factor.toFixed(2));
     }
 
     function animateSwap(btn, newWord, kind) {
@@ -415,6 +443,72 @@
       root.style.setProperty("--bg", bg);
       root.style.setProperty("--fg", fg);
     });
+
+    // Cursor-tracking eye (56 - 32 = 24 clearance; clamp at 21.5 for a clean white rim)
+    const MAX_PUPIL_OFFSET = 21.5;
+    const reducedMotionQuery = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)");
+    let targetX = 0;
+    let targetY = 0;
+    let curX = 0;
+    let curY = 0;
+    let rafId = null;
+
+    function renderPupil(x, y) {
+      pupil.setAttribute("cx", x.toFixed(2));
+      pupil.setAttribute("cy", y.toFixed(2));
+    }
+
+    function stepPupil() {
+      curX += (targetX - curX) * 0.28;
+      curY += (targetY - curY) * 0.28;
+
+      if (Math.hypot(targetX - curX, targetY - curY) < 0.05) {
+        curX = targetX;
+        curY = targetY;
+        renderPupil(curX, curY);
+        rafId = null;
+        return;
+      }
+
+      renderPupil(curX, curY);
+      rafId = requestAnimationFrame(stepPupil);
+    }
+
+    function trackPoint(clientX, clientY) {
+      const rect = eyeball.getBoundingClientRect();
+      if (!rect.width) return;
+
+      const eyeCx = rect.left + rect.width / 2;
+      const eyeCy = rect.top + rect.height / 2;
+      const dx = clientX - eyeCx;
+      const dy = clientY - eyeCy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist < 0.5) {
+        targetX = 0;
+        targetY = 0;
+      } else {
+        const reach = Math.tanh(dist / (rect.width * 1.15)) * MAX_PUPIL_OFFSET;
+        targetX = (dx / dist) * reach;
+        targetY = (dy / dist) * reach;
+      }
+
+      if (reducedMotionQuery && reducedMotionQuery.matches) {
+        curX = targetX;
+        curY = targetY;
+        renderPupil(curX, curY);
+      } else if (!rafId) {
+        rafId = requestAnimationFrame(stepPupil);
+      }
+    }
+
+    window.addEventListener("pointermove", (e) => {
+      trackPoint(e.clientX, e.clientY);
+    }, { passive: true });
+
+    window.addEventListener("pointerdown", (e) => {
+      trackPoint(e.clientX, e.clientY);
+    }, { passive: true });
   </script>
 </body>
 </html>
