@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BIG WALK</title>
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    :root {
+      --bg: #FDF2D2;
+      --fg: #262522;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #262522;
+        --fg: #FDF2D2;
+      }
+    }
+
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--fg);
+      font-family: 'Segoe UI Black', 'Arial Black', 'Helvetica Neue', Impact, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    main {
+      height: 100dvh;
+      width: 100vw;
+      display: flex;
+      flex-wrap: wrap;
+      align-content: center;
+      justify-content: center;
+      align-items: center;
+      gap: 0.15em 0.32em;
+      padding: 1.5rem;
+      text-align: center;
+      --char-factor: 7.5;
+      font-size: min(clamp(3.25rem, 12vw, 10.5rem), calc(88vw / var(--char-factor)));
+    }
+
+    .word {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: inherit;
+      font: inherit;
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.025em;
+      text-transform: uppercase;
+      cursor: pointer;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      padding: 0.06em 0.1em;
+      border-radius: 0.12em;
+      transition: transform 120ms cubic-bezier(0.2, 0.9, 0.3, 1.3), background-color 120ms ease;
+    }
+
+    .word:hover {
+      transform: scale(1.04);
+      background-color: rgba(128, 128, 128, 0.16);
+      background-color: color-mix(in srgb, currentColor 13%, transparent);
+    }
+
+    .word:active {
+      transform: scale(0.94);
+    }
+
+    .word:focus-visible {
+      outline: 4px solid currentColor;
+      outline-offset: 4px;
+    }
+
+    .word.pop {
+      animation: pop 180ms cubic-bezier(0.2, 0.9, 0.3, 1.4);
+    }
+
+    @keyframes pop {
+      0% { transform: scale(0.86); }
+      60% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html, body, .word, .word.pop {
+        transition: none;
+        animation: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main id="stage" title="Click background to change colours">
+    <button type="button" id="big-word" class="word" aria-label="First word (synonym for big): BIG. Click to randomize.">BIG</button>
+    <button type="button" id="walk-word" class="word" aria-label="Second word (synonym for walk): WALK. Click to randomize.">WALK</button>
+  </main>
+
+  <script>
+    // 50 synonyms for "BIG"
+    const BIG_SYNONYMS = [
+      "GARGANTUAN",
+      "COLOSSAL",
+      "HUMONGOUS",
+      "MAMMOTH",
+      "TITANIC",
+      "GINORMOUS",
+      "WHOPPING",
+      "HEFTY",
+      "CHONKY",
+      "BEHEMOTH",
+      "MONUMENTAL",
+      "ENORMOUS",
+      "GIGANTIC",
+      "JUMBO",
+      "STUPENDOUS",
+      "PRODIGIOUS",
+      "ASTRONOMICAL",
+      "MONOLITHIC",
+      "LEVIATHAN",
+      "HERCULEAN",
+      "BROBDINGNAGIAN",
+      "ELEPHANTINE",
+      "HULKING",
+      "BEEFY",
+      "BULKY",
+      "BURLY",
+      "CHUNKY",
+      "VOLUMINOUS",
+      "VAST",
+      "IMMENSE",
+      "TOWERING",
+      "MOUNTAINOUS",
+      "GALACTIC",
+      "COSMIC",
+      "PLANETARY",
+      "OVERSIZED",
+      "SUPERSIZED",
+      "MONSTROUS",
+      "TREMENDOUS",
+      "WALLOPING",
+      "HONKING",
+      "GRANDIOSE",
+      "IMPOSING",
+      "SUBSTANTIAL",
+      "MASSIVE",
+      "HUGE",
+      "GIANT",
+      "MEGALITHIC",
+      "GOLIATH",
+      "CYCLOPEAN"
+    ];
+
+    // 50 synonyms for "WALK"
+    const WALK_SYNONYMS = [
+      "STROLL",
+      "SAUNTER",
+      "JAUNT",
+      "AMBLE",
+      "MOSEY",
+      "TRUDGE",
+      "SCHLEP",
+      "WADDLE",
+      "STRUT",
+      "HIKE",
+      "TREK",
+      "MARCH",
+      "PROMENADE",
+      "CONSTITUTIONAL",
+      "PERAMBULATION",
+      "AMBULATION",
+      "WANDER",
+      "MEANDER",
+      "RAMBLE",
+      "ROAM",
+      "ROVE",
+      "STRIDE",
+      "STOMP",
+      "CLOMP",
+      "LUMBER",
+      "PLOD",
+      "SLOG",
+      "SHUFFLE",
+      "SHAMBLE",
+      "TODDLE",
+      "TOTTER",
+      "TIPTOE",
+      "PRANCE",
+      "FROLIC",
+      "GAMBOL",
+      "CAPER",
+      "SWAGGER",
+      "SASHAY",
+      "SCURRY",
+      "SCUTTLE",
+      "TRAIPSE",
+      "GALLIVANT",
+      "PEREGRINATION",
+      "EXCURSION",
+      "OUTING",
+      "PILGRIMAGE",
+      "EXPEDITION",
+      "PROWL",
+      "PACE",
+      "FOOTSLOG"
+    ];
+
+    // All 21 paint-block colours sampled from the 3x7 easel wall
+    const PALETTE = {
+      // Row 1
+      slateBlue:   "#2F4F78",
+      brickRed:    "#94260F",
+      mustard:     "#C4A942",
+      skyTeal:     "#6AB4B3",
+      royalBlue:   "#355291",
+      coralRed:    "#FD5346",
+      warmYellow:  "#FED24F",
+      // Row 2
+      forestGreen: "#1C3E23",
+      plumPurple:  "#612944",
+      charcoal:    "#262522",
+      burntOrange: "#B4470E",
+      blushPink:   "#FDD8C8",
+      paleLemon:   "#F0FC9A",
+      stoneGrey:   "#A69E89",
+      // Row 3
+      berryPink:   "#A5274D",
+      kellyGreen:  "#2A9561",
+      warmBrown:   "#754223",
+      crimson:     "#991D28",
+      cream:       "#FDF2D2",
+      mintTeal:    "#2DB493",
+      sandTan:     "#BFA374"
+    };
+
+    // High-contrast, non-clashing [background, text] pairings using all 21 colours
+    const COLOR_PAIRS = [
+      [PALETTE.slateBlue,   PALETTE.cream],
+      [PALETTE.slateBlue,   PALETTE.warmYellow],
+      [PALETTE.slateBlue,   PALETTE.blushPink],
+      [PALETTE.brickRed,    PALETTE.cream],
+      [PALETTE.brickRed,    PALETTE.warmYellow],
+      [PALETTE.brickRed,    PALETTE.blushPink],
+      [PALETTE.mustard,     PALETTE.charcoal],
+      [PALETTE.mustard,     PALETTE.forestGreen],
+      [PALETTE.skyTeal,     PALETTE.charcoal],
+      [PALETTE.skyTeal,     PALETTE.forestGreen],
+      [PALETTE.royalBlue,   PALETTE.paleLemon],
+      [PALETTE.royalBlue,   PALETTE.cream],
+      [PALETTE.royalBlue,   PALETTE.warmYellow],
+      [PALETTE.coralRed,    PALETTE.charcoal],
+      [PALETTE.warmYellow,  PALETTE.charcoal],
+      [PALETTE.warmYellow,  PALETTE.slateBlue],
+      [PALETTE.warmYellow,  PALETTE.forestGreen],
+      [PALETTE.warmYellow,  PALETTE.plumPurple],
+      [PALETTE.warmYellow,  PALETTE.warmBrown],
+      [PALETTE.forestGreen, PALETTE.cream],
+      [PALETTE.forestGreen, PALETTE.paleLemon],
+      [PALETTE.forestGreen, PALETTE.warmYellow],
+      [PALETTE.forestGreen, PALETTE.skyTeal],
+      [PALETTE.forestGreen, PALETTE.blushPink],
+      [PALETTE.plumPurple,  PALETTE.blushPink],
+      [PALETTE.plumPurple,  PALETTE.cream],
+      [PALETTE.plumPurple,  PALETTE.paleLemon],
+      [PALETTE.plumPurple,  PALETTE.warmYellow],
+      [PALETTE.charcoal,    PALETTE.cream],
+      [PALETTE.charcoal,    PALETTE.warmYellow],
+      [PALETTE.charcoal,    PALETTE.skyTeal],
+      [PALETTE.charcoal,    PALETTE.mintTeal],
+      [PALETTE.charcoal,    PALETTE.coralRed],
+      [PALETTE.charcoal,    PALETTE.blushPink],
+      [PALETTE.charcoal,    PALETTE.sandTan],
+      [PALETTE.burntOrange, PALETTE.cream],
+      [PALETTE.burntOrange, PALETTE.paleLemon],
+      [PALETTE.blushPink,   PALETTE.plumPurple],
+      [PALETTE.blushPink,   PALETTE.forestGreen],
+      [PALETTE.blushPink,   PALETTE.crimson],
+      [PALETTE.blushPink,   PALETTE.slateBlue],
+      [PALETTE.paleLemon,   PALETTE.forestGreen],
+      [PALETTE.paleLemon,   PALETTE.royalBlue],
+      [PALETTE.paleLemon,   PALETTE.plumPurple],
+      [PALETTE.stoneGrey,   PALETTE.charcoal],
+      [PALETTE.berryPink,   PALETTE.cream],
+      [PALETTE.berryPink,   PALETTE.blushPink],
+      [PALETTE.kellyGreen,  PALETTE.charcoal],
+      [PALETTE.warmBrown,   PALETTE.cream],
+      [PALETTE.warmBrown,   PALETTE.warmYellow],
+      [PALETTE.crimson,     PALETTE.cream],
+      [PALETTE.crimson,     PALETTE.blushPink],
+      [PALETTE.cream,       PALETTE.charcoal],
+      [PALETTE.cream,       PALETTE.forestGreen],
+      [PALETTE.cream,       PALETTE.slateBlue],
+      [PALETTE.cream,       PALETTE.brickRed],
+      [PALETTE.cream,       PALETTE.berryPink],
+      [PALETTE.mintTeal,    PALETTE.charcoal],
+      [PALETTE.sandTan,     PALETTE.charcoal],
+      [PALETTE.sandTan,     PALETTE.forestGreen]
+    ];
+
+    function shuffle(arr) {
+      const copy = arr.slice();
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const temp = copy[i];
+        copy[i] = copy[j];
+        copy[j] = temp;
+      }
+      return copy;
+    }
+
+    function createDeck(words) {
+      let queue = [];
+
+      return function next(currentWord) {
+        if (queue.length === 0) {
+          queue = shuffle(words);
+          if (queue[queue.length - 1] === currentWord && queue.length > 1) {
+            const swapIdx = Math.floor(Math.random() * (queue.length - 1));
+            const temp = queue[queue.length - 1];
+            queue[queue.length - 1] = queue[swapIdx];
+            queue[swapIdx] = temp;
+          }
+        }
+        return queue.pop();
+      };
+    }
+
+    function createColorDeck(pairs) {
+      let queue = [];
+
+      return function next(currentBg, currentFg) {
+        if (queue.length === 0) {
+          queue = shuffle(pairs);
+        }
+        // Pick the next pair where both background and text visibly change
+        for (let i = queue.length - 1; i >= 0; i--) {
+          const [bg, fg] = queue[i];
+          if (bg !== currentBg && fg !== currentFg) {
+            queue.splice(i, 1);
+            return [bg, fg];
+          }
+        }
+        // Fallback if remaining items share a channel: refill fresh deck
+        queue = shuffle(pairs);
+        for (let i = queue.length - 1; i >= 0; i--) {
+          const [bg, fg] = queue[i];
+          if (bg !== currentBg && fg !== currentFg) {
+            queue.splice(i, 1);
+            return [bg, fg];
+          }
+        }
+        return queue.pop();
+      };
+    }
+
+    const root = document.documentElement;
+    const stage = document.getElementById("stage");
+    const bigBtn = document.getElementById("big-word");
+    const walkBtn = document.getElementById("walk-word");
+
+    const nextBig = createDeck(BIG_SYNONYMS);
+    const nextWalk = createDeck(WALK_SYNONYMS);
+    const nextColors = createColorDeck(COLOR_PAIRS);
+
+    const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    let currentBg = prefersDark ? PALETTE.charcoal : PALETTE.cream;
+    let currentFg = prefersDark ? PALETTE.cream : PALETTE.charcoal;
+
+    function updateSizing() {
+      const maxLen = Math.max(bigBtn.textContent.length, walkBtn.textContent.length);
+      const factor = Math.max(7.5, maxLen * 0.82);
+      stage.style.setProperty("--char-factor", factor.toFixed(2));
+    }
+
+    function animateSwap(btn, newWord, kind) {
+      btn.textContent = newWord;
+      btn.setAttribute("aria-label", `${kind} word: ${newWord}. Click to randomize.`);
+      updateSizing();
+
+      btn.classList.remove("pop");
+      void btn.offsetWidth;
+      btn.classList.add("pop");
+    }
+
+    bigBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      animateSwap(bigBtn, nextBig(bigBtn.textContent), "First");
+    });
+
+    walkBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      animateSwap(walkBtn, nextWalk(walkBtn.textContent), "Second");
+    });
+
+    document.body.addEventListener("click", (e) => {
+      if (e.target.closest(".word")) return;
+      const [bg, fg] = nextColors(currentBg, currentFg);
+      currentBg = bg;
+      currentFg = fg;
+      root.style.setProperty("--bg", bg);
+      root.style.setProperty("--fg", fg);
+    });
+  </script>
+</body>
+</html>
